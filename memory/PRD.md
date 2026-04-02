@@ -24,7 +24,21 @@ CrownQuest is an AI-powered, gamified student productivity application. It helps
 6. User profile with level, XP, streak display
 7. Dark/light mode toggle
 
-## What's Been Implemented (MVP — April 2026)
+## What's Been Implemented
+
+### Phase 1 MVP (April 2026)
+- JWT auth (register, login, logout, me, refresh, forgot-password, reset-password)
+- Brute force protection (5 attempts → 15 min lockout)
+- Admin seeding (admin@crownquest.app / admin123)
+- Study Planner CRUD, Study Timer sessions, Gamification stats/missions/leaderboard
+- XP system, level calculation, rank tiers, badges, streak tracking
+- Dashboard, Profile pages + dark/light mode
+
+### Phase 2 - AI Hub + Social + Analytics (April 2026)
+- **AI Hub** (`/ai-hub`): 7 specialized AI agents (CrownAI, Astra, Schedra, Qubit, Insighta, Ignis, XPulse), persistent chat sessions in MongoDB, GPT-4o powered, multi-session management
+- **Social System** (`/social`): Friend search, send/accept/reject friend requests, friends list with stats, weekly XP leaderboard, 1-to-1 DM chat (5s polling)
+- **Analytics** (`/analytics`): Daily study bar chart (recharts), subject breakdown, period filter (today/week/month/all), level/XP card, task completion, session stats
+- **Navigation**: Updated to 8 items (Dashboard, Planner, Timer, AI Hub, Social, Analytics, Progress, Profile)
 
 ### Backend (server.py)
 - JWT auth (register, login, logout, me, refresh, forgot-password, reset-password)

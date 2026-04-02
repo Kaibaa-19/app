@@ -1,0 +1,126 @@
+{
+  "project_name": "CrownQuest",
+  "description": "Gamified Student Productivity SaaS MVP",
+  "theme": {
+    "default_mode": "dark",
+    "archetype": "Archetype 2: The Performance Pro (Academic Athleticism variant)",
+    "rationale": "Students need a high-energy, command-center focus for Pomodoro tasks, mixed with vibrant quest-like dopamine hits for gamification. Deep Obsidian anchors the app, while Electric Amber and Red trigger action."
+  },
+  "color_system": {
+    "backgrounds": {
+      "page": "#050505",
+      "surface": "#0A0A0A",
+      "surface_elevated": "#121212",
+      "glass": "rgba(10, 10, 10, 0.6)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B",
+      "inverse": "#000000"
+    },
+    "borders": {
+      "subtle": "rgba(255, 255, 255, 0.08)",
+      "strong": "rgba(255, 255, 255, 0.2)",
+      "active": "#FFB000"
+    },
+    "brand_accents": {
+      "primary": "#FFB000",
+      "primary_hover": "#FFC033",
+      "secondary_interactive": "#007AFF",
+      "pomodoro_active": "#FF3B30",
+      "success_xp": "#32D74B"
+    },
+    "rules": [
+      "NEVER use generic full-screen gradients.",
+      "NO purple (#9D4CDD) or teal (#1B93A4) permitted.",
+      "Ensure text contrast meets APCA/WCAG AA minimums (4.5:1 for body).",
+      "Hover states MUST explicitly define text color (e.g., hover:bg-white hover:text-black)."
+    ]
+  },
+  "typography": {
+    "font_families": {
+      "heading": "Outfit",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "hierarchy_rules": {
+      "h1_hero": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter font-black",
+      "h2_section": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-bold",
+      "h3_widget": "text-xl sm:text-2xl tracking-tight font-semibold",
+      "body": "text-base leading-relaxed text-[#A1A1AA]",
+      "labels_overlines": "text-xs tracking-[0.2em] uppercase font-bold text-[#FFB000]"
+    },
+    "forbidden": ["Inter", "Roboto", "Open Sans", "Space Grotesk"]
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing + Technical Grid Structure",
+    "landing_page": {
+      "grid": "Mode A: Tetris Grid. grid-cols-1 md:grid-cols-12 gap-8.",
+      "spacing": "Massive padding for sections (py-24 or py-32).",
+      "style": "High visual tension, asymmetry, overlapping elements."
+    },
+    "dashboard": {
+      "grid": "Mode B: Control Room Grid. grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4.",
+      "spacing": "Tight, efficient (p-4 to p-6 inside widgets).",
+      "style": "Every pixel utilized. Use h-full to prevent jagged widget bottoms. Cardless or sharp 1px borders."
+    },
+    "mobile": "Strictly mobile-first. Images capped at 80vh height. Grids collapse to 1 column."
+  },
+  "surface_strategies": {
+    "header_nav": "Crystal Glass: bg-[#0A0A0A]/60, backdrop-blur-2xl, border-b border-white/10, saturate-150.",
+    "dashboard_widgets": "Grid Borders (The Technical Look): Flat backgrounds (#0A0A0A), 1px solid borders (border-white/10), NO soft muddy shadows. On hover: slight lift (-translate-y-1) and sharp white glow shadow.",
+    "buttons": "Neumorphic Tactical: Sharp inner contrasts, 1px border. Primary CTA uses Electric Amber (#FFB000) with black text.",
+    "modals_dialogs": "Flat Solid: #121212 background, sharp corners (rounded-md max), 1px border-white/10."
+  },
+  "components_strategy": {
+    "shadcn_customization": "Heavily customize Shadcn components. Remove default rounded-lg radii; use rounded-none or rounded-md for a sharper, tactical feel. Strip 'Vercel-look'.",
+    "forms": "Use Shadcn Form, Input, Select. NEVER use native HTML inputs.",
+    "interactive": "Use Shadcn Dialog, DropdownMenu, Tabs. Override fixed heights where content clips.",
+    "notifications": "Use Sonner for toast notifications, dark themed, border-white/10.",
+    "charts": "Use Recharts (or Shadcn Charts). Tooltips must have dark glassmorphism backgrounds. Lines should use Volt Blue or Electric Amber."
+  },
+  "gamification_and_motion": {
+    "xp_bars": "Linear progress bars. Background: #121212. Fill: Electric Amber (#FFB000) with a drop-shadow-[0_0_8px_rgba(255,176,0,0.5)] glow effect.",
+    "badges": "Use sharp geometries (hexagons, diamonds). Use Framer Motion to float or spin slightly on hover.",
+    "pomodoro_timer": "When active, UI accents shift from Volt Blue/Amber to Electric Blaze (#FF3B30). Use Monospace font for the countdown clock.",
+    "animations": "Framer Motion for smooth staggered entrances. Keep dashboard interactions snappy (<0.2s duration). Use reduced-motion media queries."
+  },
+  "media_and_icons": {
+    "icons_library": "lucide-react",
+    "forbidden_media": ["Emojis", "Placeholder URLs (via.placeholder.com)"],
+    "image_urls": {
+      "hero_background": {
+        "url": "https://images.unsplash.com/photo-1762279388988-3f8abcc7dca2?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "category": "landing_page_hero",
+        "description": "Abstract neon lines forming a futuristic landscape. Apply black/70 overlay to ensure text contrast."
+      },
+      "hero_background_alt": {
+        "url": "https://images.pexels.com/photos/15680091/pexels-photo-15680091.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "landing_page_ambient",
+        "description": "Abstract close-up of neon blue light in dark setting. Good for gamification section background."
+      },
+      "student_persona": {
+        "url": "https://images.pexels.com/photos/4384147/pexels-photo-4384147.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "testimonial_or_about",
+        "description": "Anonymous male student working intensely at nighttime in a dark room. Fits the Performance Pro theme."
+      },
+      "aesthetic_studying": {
+        "url": "https://images.pexels.com/photos/8921700/pexels-photo-8921700.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "feature_card_visual",
+        "description": "Student studying under a desk lamp in a dark setting."
+      }
+    }
+  },
+  "testing": {
+    "attributes": "ALL interactive and key informational elements MUST include a data-testid attribute (kebab-case, role-based, e.g., 'start-pomodoro-button')."
+  },
+  "instructions_to_main_agent": [
+    "Read this entire configuration before building.",
+    "Ensure 'Outfit' and 'IBM Plex Sans' are imported via Google Fonts in index.html or global CSS.",
+    "Build the dashboard using a CSS Grid with border-collapse styling for the 'Control Room' aesthetic.",
+    "Gamification features (XP, Levels) must stand out using the Electric Amber primary accent with glowing drop shadows.",
+    "Never use generic Bootstrap columns. Implement the exact Tailwind spacing scale requested.",
+    "Use Lucide icons for all UI iconography (badges, crowns, timers, user avatars). Do not use emojis."
+  ]
+}

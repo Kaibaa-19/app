@@ -11,6 +11,9 @@ import StudyPlanner from "@/pages/StudyPlanner";
 import StudyTimer from "@/pages/StudyTimer";
 import Gamification from "@/pages/Gamification";
 import Profile from "@/pages/Profile";
+import AIHub from "@/pages/AIHub";
+import Social from "@/pages/Social";
+import Analytics from "@/pages/Analytics";
 import "@/App.css";
 
 function AppInner() {
@@ -43,6 +46,9 @@ function AppInner() {
         <Route path="/timer" element={<ProtectedRoute><StudyTimer /></ProtectedRoute>} />
         <Route path="/gamification" element={<ProtectedRoute><Gamification /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/ai-hub" element={<ProtectedRoute><AIHub /></ProtectedRoute>} />
+        <Route path="/social" element={<ProtectedRoute><Social /></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
       <Toaster theme={theme} position="top-right" />

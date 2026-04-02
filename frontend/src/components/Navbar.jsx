@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Crown, LayoutDashboard, Calendar, Timer, Trophy, User, LogOut, Menu, X, Sun, Moon } from "lucide-react";
+import { Crown, LayoutDashboard, Calendar, Timer, Trophy, User, LogOut, Menu, X, Sun, Moon, Sparkles, Users, BarChart2 } from "lucide-react";
 
 const navLinks = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/planner", label: "Planner", icon: Calendar },
   { to: "/timer", label: "Timer", icon: Timer },
+  { to: "/ai-hub", label: "AI Hub", icon: Sparkles },
+  { to: "/social", label: "Social", icon: Users },
+  { to: "/analytics", label: "Analytics", icon: BarChart2 },
   { to: "/gamification", label: "Progress", icon: Trophy },
   { to: "/profile", label: "Profile", icon: User },
 ];
@@ -43,22 +46,23 @@ export default function Navbar({ theme, toggleTheme }) {
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden md:flex items-center gap-0.5">
             {navLinks.map(({ to, label, icon: Icon }) => {
               const active = location.pathname === to;
               return (
                 <Link
                   key={to}
                   to={to}
-                  data-testid={`nav-${label.toLowerCase()}`}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-150"
+                  data-testid={`nav-${label.toLowerCase().replace(" ", "-")}`}
+                  title={label}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors duration-150"
                   style={{
                     color: active ? "#FFB000" : "#A1A1AA",
                     background: active ? "rgba(255,176,0,0.1)" : "transparent",
                   }}
                 >
-                  <Icon size={15} />
-                  {label}
+                  <Icon size={14} />
+                  <span className="hidden lg:inline">{label}</span>
                 </Link>
               );
             })}

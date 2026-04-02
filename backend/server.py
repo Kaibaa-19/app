@@ -13,6 +13,7 @@ import jwt
 import secrets
 from datetime import datetime, timezone, timedelta
 import logging
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -157,6 +158,17 @@ async def update_streak(user_id: str):
     return streak
 
 # ─── Pydantic Models ──────────────────────────────────────────────────────────
+# ─── AI AGENTS CONFIG ──────────────────────────────────────────────────────────
+AI_AGENTS = {
+    "crownai": {"name": "CrownAI", "description": "Command center — study plans, insights, general help", "system_message": "You are CrownAI, the intelligent command center of CrownQuest — a gamified student productivity platform. You understand student needs deeply: create personalized study plans, analyze performance, route to specific AI assistants, and answer any academic question. Be concise, motivating, and practical."},
+    "astra": {"name": "Astra", "description": "Study AI — explains concepts, solves doubts, generates notes", "system_message": "You are Astra, a specialized academic AI on CrownQuest. You solve academic doubts, explain complex concepts step-by-step with examples, and generate comprehensive notes across all subjects: Math, Physics, Chemistry, Biology, History, English, Computer Science, Economics, Geography. Be patient, thorough, and use real-world examples."},
+    "schedra": {"name": "Schedra", "description": "Planner AI — creates schedules and optimizes study timelines", "system_message": "You are Schedra, a smart scheduling AI on CrownQuest. You create optimized study schedules, organize calendar tasks, and help students manage time based on exam deadlines. Provide specific, actionable day-by-day plans. Be organized, strategic, and practical."},
+    "qubit": {"name": "Qubit", "description": "Test Generator — MCQs, short & long answers, case-based", "system_message": "You are Qubit, a test generation specialist on CrownQuest. You create comprehensive question papers: Section A (MCQs), Section B (Short answers 2-3 marks), Section C (Long answers 5-6 marks), Section D (Case-based). Support CBSE, ICSE, State boards. Ask for Grade, Board, Subject, Chapters, and Difficulty if not provided."},
+    "insighta": {"name": "Insighta", "description": "Analytics AI — identifies weak spots and suggests improvements", "system_message": "You are Insighta, an academic performance analytics AI on CrownQuest. You analyze study patterns, identify weak and strong subjects, track improvement trends, and provide data-driven, actionable recommendations. Be analytical but encouraging."},
+    "ignis": {"name": "Ignis", "description": "Motivation AI — smart nudges for streaks and discipline", "system_message": "You are Ignis, the motivational coach of CrownQuest. Provide smart, personalized encouragement to help students maintain streaks and discipline. Keep responses brief, energetic, and non-spammy. Be a supportive friend — never preachy or generic."},
+    "xpulse": {"name": "XPulse", "description": "Gamification AI — XP, levels, missions, streak bonuses", "system_message": "You are XPulse, the gamification expert of CrownQuest. Help students understand the XP system (10 XP per 25-min study, 25 XP per task), level progression (1-100), rank tiers (Starter→Legend), daily missions, and streak bonuses. Explain mechanics clearly and help optimize learning through gamification."},
+}
+
 class RegisterRequest(BaseModel):
     email: str
     password: str
@@ -195,6 +207,22 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str
+
+class AIChatSessionCreate(BaseModel):
+    ai_agent: str
+    title: Optional[str] = None
+
+class AIChatMessageCreate(BaseModel):
+    content: str
+
+class SessionRename(BaseModel):
+    title: str
+
+class FriendRequestCreate(BaseModel):
+    to_username: str
+
+class DirectMessageCreate(BaseModel):
+    content: str
 
 # ─── AUTH ENDPOINTS ────────────────────────────────────────────────────────────
 @api_router.post("/auth/register")
@@ -537,6 +565,224 @@ async def get_leaderboard(user=Depends(get_current_user)):
         })
     return result
 
+# ─── AI HUB ENDPOINTS ──────────────────────────────────────────────────────────
+@api_router.get("/ai/sessions")
+async def get_ai_sessions(agent: Optional[str] = None, user=Depends(get_current_user)):
+    query = {"user_id": user["_id"]}
+    if agent:
+        query["ai_agent"] = agent
+    sessions = await db.ai_chat_sessions.find(query).sort("updated_at", -1).to_list(50)
+    for s in sessions:
+        s["_id"] = str(s["_id"])
+    return sessions
+
+@api_router.post("/ai/sessions")
+async def create_ai_session(body: AIChatSessionCreate, user=Depends(get_current_user)):
+    if body.ai_agent not in AI_AGENTS:
+        raise HTTPException(400, "Unknown AI agent")
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {"user_id": user["_id"], "ai_agent": body.ai_agent, "title": body.title or f"Chat with {AI_AGENTS[body.ai_agent]['name']}", "created_at": now, "updated_at": now}
+    result = await db.ai_chat_sessions.insert_one(doc)
+    doc["_id"] = str(result.inserted_id)
+    return doc
+
+@api_router.put("/ai/sessions/{session_id}")
+async def rename_ai_session(session_id: str, body: SessionRename, user=Depends(get_current_user)):
+    session = await db.ai_chat_sessions.find_one({"_id": ObjectId(session_id), "user_id": user["_id"]})
+    if not session:
+        raise HTTPException(404, "Session not found")
+    await db.ai_chat_sessions.update_one({"_id": ObjectId(session_id)}, {"$set": {"title": body.title}})
+    return {"message": "Renamed"}
+
+@api_router.delete("/ai/sessions/{session_id}")
+async def delete_ai_session(session_id: str, user=Depends(get_current_user)):
+    session = await db.ai_chat_sessions.find_one({"_id": ObjectId(session_id), "user_id": user["_id"]})
+    if not session:
+        raise HTTPException(404, "Session not found")
+    await db.ai_chat_sessions.delete_one({"_id": ObjectId(session_id)})
+    await db.ai_chat_messages.delete_many({"session_id": session_id})
+    return {"message": "Deleted"}
+
+@api_router.get("/ai/sessions/{session_id}/messages")
+async def get_ai_messages(session_id: str, user=Depends(get_current_user)):
+    session = await db.ai_chat_sessions.find_one({"_id": ObjectId(session_id), "user_id": user["_id"]})
+    if not session:
+        raise HTTPException(404, "Session not found")
+    messages = await db.ai_chat_messages.find({"session_id": session_id}).sort("created_at", 1).to_list(200)
+    for m in messages:
+        m["_id"] = str(m["_id"])
+    return messages
+
+@api_router.post("/ai/sessions/{session_id}/messages")
+async def send_ai_message(session_id: str, body: AIChatMessageCreate, user=Depends(get_current_user)):
+    session = await db.ai_chat_sessions.find_one({"_id": ObjectId(session_id), "user_id": user["_id"]})
+    if not session:
+        raise HTTPException(404, "Session not found")
+    agent_config = AI_AGENTS.get(session["ai_agent"], AI_AGENTS["crownai"])
+    history = await db.ai_chat_messages.find({"session_id": session_id}).sort("created_at", 1).to_list(30)
+    context = ""
+    if history:
+        parts = [("Student" if m["role"] == "user" else "Assistant") + ": " + m["content"] for m in history[-20:]]
+        context = "\n\nConversation history:\n" + "\n".join(parts)
+    user_doc = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    user_ctx = f"\nStudent: Level {user_doc.get('level',1)}, {user_doc.get('streak',0)}-day streak, {round(user_doc.get('total_study_minutes',0)/60,1)}h studied."
+    system_msg = agent_config["system_message"] + user_ctx + context
+    now = datetime.now(timezone.utc).isoformat()
+    await db.ai_chat_messages.insert_one({"session_id": session_id, "role": "user", "content": body.content, "created_at": now})
+    try:
+        chat = LlmChat(api_key=os.environ.get("EMERGENT_LLM_KEY", ""), session_id=f"cq_{session_id}_{len(history)}", system_message=system_msg).with_model("openai", "gpt-4o")
+        ai_text = await chat.send_message(UserMessage(text=body.content))
+    except Exception as e:
+        logger.error(f"AI error: {e}")
+        ai_text = "I'm having trouble responding right now. Please try again in a moment."
+    now2 = datetime.now(timezone.utc).isoformat()
+    ai_doc = {"session_id": session_id, "role": "assistant", "content": ai_text, "created_at": now2}
+    result = await db.ai_chat_messages.insert_one(ai_doc)
+    ai_doc["_id"] = str(result.inserted_id)
+    await db.ai_chat_sessions.update_one({"_id": ObjectId(session_id)}, {"$set": {"updated_at": now2}})
+    return {"ai_message": ai_doc}
+
+# ─── SOCIAL ENDPOINTS ─────────────────────────────────────────────────────────
+@api_router.get("/social/search")
+async def search_users(q: str, user=Depends(get_current_user)):
+    if len(q) < 2:
+        return []
+    users = await db.users.find({"username": {"$regex": q, "$options": "i"}, "_id": {"$ne": ObjectId(user["_id"])}}, {"email": 0, "password_hash": 0}).limit(10).to_list(10)
+    result = []
+    for u in users:
+        u_id = str(u["_id"])
+        fr = await db.friend_requests.find_one({"$or": [{"from_user_id": user["_id"], "to_user_id": u_id}, {"from_user_id": u_id, "to_user_id": user["_id"]}], "status": {"$in": ["pending", "accepted"]}})
+        result.append({"_id": u_id, "username": u.get("username"), "level": u.get("level", 1), "xp": u.get("xp", 0), "streak": u.get("streak", 0), "friend_status": fr["status"] if fr else "none", "request_id": str(fr["_id"]) if fr else None})
+    return result
+
+@api_router.post("/social/friend-request")
+async def send_friend_request(body: FriendRequestCreate, user=Depends(get_current_user)):
+    target = await db.users.find_one({"username": body.to_username})
+    if not target:
+        raise HTTPException(404, "User not found")
+    target_id = str(target["_id"])
+    if target_id == user["_id"]:
+        raise HTTPException(400, "Can't add yourself")
+    existing = await db.friend_requests.find_one({"$or": [{"from_user_id": user["_id"], "to_user_id": target_id}, {"from_user_id": target_id, "to_user_id": user["_id"]}]})
+    if existing:
+        raise HTTPException(400, "Request already exists or already friends")
+    doc = {"from_user_id": user["_id"], "to_user_id": target_id, "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
+    result = await db.friend_requests.insert_one(doc)
+    doc["_id"] = str(result.inserted_id)
+    return doc
+
+@api_router.put("/social/friend-request/{request_id}/accept")
+async def accept_friend_request(request_id: str, user=Depends(get_current_user)):
+    req = await db.friend_requests.find_one({"_id": ObjectId(request_id), "to_user_id": user["_id"], "status": "pending"})
+    if not req:
+        raise HTTPException(404, "Request not found")
+    await db.friend_requests.update_one({"_id": ObjectId(request_id)}, {"$set": {"status": "accepted"}})
+    return {"message": "Accepted"}
+
+@api_router.put("/social/friend-request/{request_id}/reject")
+async def reject_friend_request(request_id: str, user=Depends(get_current_user)):
+    req = await db.friend_requests.find_one({"_id": ObjectId(request_id)})
+    if not req:
+        raise HTTPException(404, "Request not found")
+    await db.friend_requests.delete_one({"_id": ObjectId(request_id)})
+    return {"message": "Rejected"}
+
+@api_router.get("/social/friends")
+async def get_friends(user=Depends(get_current_user)):
+    accepted = await db.friend_requests.find({"$or": [{"from_user_id": user["_id"]}, {"to_user_id": user["_id"]}], "status": "accepted"}).to_list(100)
+    friend_ids = [r["to_user_id"] if r["from_user_id"] == user["_id"] else r["from_user_id"] for r in accepted]
+    friends = []
+    for fid in friend_ids:
+        f = await db.users.find_one({"_id": ObjectId(fid)}, {"email": 0, "password_hash": 0})
+        if f:
+            f["_id"] = str(f["_id"])
+            f["total_study_hours"] = round(f.get("total_study_minutes", 0) / 60, 1)
+            friends.append(f)
+    return friends
+
+@api_router.get("/social/friend-requests")
+async def get_friend_requests(user=Depends(get_current_user)):
+    incoming = await db.friend_requests.find({"to_user_id": user["_id"], "status": "pending"}).to_list(50)
+    outgoing = await db.friend_requests.find({"from_user_id": user["_id"], "status": "pending"}).to_list(50)
+    for req in incoming:
+        req["_id"] = str(req["_id"])
+        fu = await db.users.find_one({"_id": ObjectId(req["from_user_id"])}, {"email": 0, "password_hash": 0})
+        if fu:
+            fu["_id"] = str(fu["_id"])
+            req["from_user"] = fu
+    for req in outgoing:
+        req["_id"] = str(req["_id"])
+        tu = await db.users.find_one({"_id": ObjectId(req["to_user_id"])}, {"email": 0, "password_hash": 0})
+        if tu:
+            tu["_id"] = str(tu["_id"])
+            req["to_user"] = tu
+    return {"incoming": incoming, "outgoing": outgoing}
+
+@api_router.get("/social/leaderboard")
+async def get_friends_leaderboard(user=Depends(get_current_user)):
+    accepted = await db.friend_requests.find({"$or": [{"from_user_id": user["_id"]}, {"to_user_id": user["_id"]}], "status": "accepted"}).to_list(100)
+    friend_ids = [user["_id"]] + [r["to_user_id"] if r["from_user_id"] == user["_id"] else r["from_user_id"] for r in accepted]
+    week_start = (datetime.now(timezone.utc).date() - timedelta(days=datetime.now(timezone.utc).weekday())).isoformat()
+    result = []
+    for fid in friend_ids:
+        f = await db.users.find_one({"_id": ObjectId(fid)}, {"email": 0, "password_hash": 0})
+        if not f:
+            continue
+        week_sessions = await db.study_sessions.find({"user_id": fid, "date": {"$gte": week_start}}).to_list(500)
+        weekly_min = sum(s["duration_minutes"] for s in week_sessions)
+        weekly_xp = sum(max(5, int((s["duration_minutes"] / 25) * 10)) for s in week_sessions)
+        result.append({"username": f.get("username","Unknown"), "level": f.get("level",1), "xp": f.get("xp",0), "weekly_xp": weekly_xp, "streak": f.get("streak",0), "total_study_hours": round(f.get("total_study_minutes",0)/60,1), "weekly_study_hours": round(weekly_min/60,1), "rank_tier": get_rank_tier(f.get("level",1)), "is_me": fid == user["_id"]})
+    result.sort(key=lambda x: -x["weekly_xp"])
+    for i, r in enumerate(result):
+        r["rank"] = i + 1
+    return result
+
+@api_router.get("/social/chat/{friend_id}")
+async def get_direct_messages(friend_id: str, user=Depends(get_current_user)):
+    fr = await db.friend_requests.find_one({"$or": [{"from_user_id": user["_id"], "to_user_id": friend_id}, {"from_user_id": friend_id, "to_user_id": user["_id"]}], "status": "accepted"})
+    if not fr:
+        raise HTTPException(403, "Not friends")
+    messages = await db.direct_messages.find({"$or": [{"from_user_id": user["_id"], "to_user_id": friend_id}, {"from_user_id": friend_id, "to_user_id": user["_id"]}]}).sort("created_at", 1).to_list(100)
+    for m in messages:
+        m["_id"] = str(m["_id"])
+    return messages
+
+@api_router.post("/social/chat/{friend_id}")
+async def send_direct_message(friend_id: str, body: DirectMessageCreate, user=Depends(get_current_user)):
+    fr = await db.friend_requests.find_one({"$or": [{"from_user_id": user["_id"], "to_user_id": friend_id}, {"from_user_id": friend_id, "to_user_id": user["_id"]}], "status": "accepted"})
+    if not fr:
+        raise HTTPException(403, "Not friends")
+    doc = {"from_user_id": user["_id"], "to_user_id": friend_id, "content": body.content, "created_at": datetime.now(timezone.utc).isoformat()}
+    result = await db.direct_messages.insert_one(doc)
+    doc["_id"] = str(result.inserted_id)
+    return doc
+
+# ─── ANALYTICS ENDPOINTS ──────────────────────────────────────────────────────
+@api_router.get("/analytics/overview")
+async def get_analytics_overview(user=Depends(get_current_user)):
+    today = datetime.now(timezone.utc).date().isoformat()
+    week_start = (datetime.now(timezone.utc).date() - timedelta(days=datetime.now(timezone.utc).weekday())).isoformat()
+    month_start = datetime.now(timezone.utc).date().replace(day=1).isoformat()
+    all_sessions = await db.study_sessions.find({"user_id": user["_id"]}).to_list(2000)
+    today_min = sum(s["duration_minutes"] for s in all_sessions if s.get("date") == today)
+    week_min = sum(s["duration_minutes"] for s in all_sessions if s.get("date","") >= week_start)
+    month_min = sum(s["duration_minutes"] for s in all_sessions if s.get("date","") >= month_start)
+    total_min = sum(s["duration_minutes"] for s in all_sessions)
+    subject_map = {}
+    for s in all_sessions:
+        subject_map[s["subject"]] = subject_map.get(s["subject"], 0) + s["duration_minutes"]
+    daily_data = []
+    for i in range(6, -1, -1):
+        d = (datetime.now(timezone.utc).date() - timedelta(days=i)).isoformat()
+        day_mins = sum(s["duration_minutes"] for s in all_sessions if s.get("date") == d)
+        day_name = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][(datetime.now(timezone.utc).date() - timedelta(days=i)).weekday()]
+        daily_data.append({"date": d, "day": day_name, "minutes": day_mins, "hours": round(day_mins/60, 1)})
+    completed_tasks = await db.tasks.count_documents({"user_id": user["_id"], "status": "completed"})
+    total_tasks = await db.tasks.count_documents({"user_id": user["_id"]})
+    user_doc = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    level_info = calculate_level_info(user_doc.get("xp", 0))
+    return {"today_minutes": today_min, "week_minutes": week_min, "month_minutes": month_min, "total_minutes": total_min, "subjects": [{"subject": k, "minutes": v} for k, v in sorted(subject_map.items(), key=lambda x: -x[1])], "daily_data": daily_data, "completed_tasks": completed_tasks, "total_tasks": total_tasks, "level": user_doc.get("level",1), "xp": user_doc.get("xp",0), "coins": user_doc.get("coins",0), "streak": user_doc.get("streak",0), "level_info": level_info, "rank_tier": get_rank_tier(user_doc.get("level",1)), "total_study_hours": round(user_doc.get("total_study_minutes",0)/60,1), "total_sessions": len(all_sessions)}
+
 # ─── ROOT ─────────────────────────────────────────────────────────────────────
 @api_router.get("/")
 async def root():
@@ -551,6 +797,11 @@ async def startup():
     await db.tasks.create_index("user_id")
     await db.study_sessions.create_index("user_id")
     await db.missions.create_index([("user_id", 1), ("date", 1)])
+    await db.ai_chat_sessions.create_index("user_id")
+    await db.ai_chat_messages.create_index("session_id")
+    await db.friend_requests.create_index([("from_user_id", 1), ("status", 1)])
+    await db.friend_requests.create_index([("to_user_id", 1), ("status", 1)])
+    await db.direct_messages.create_index([("from_user_id", 1), ("to_user_id", 1)])
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@crownquest.app")
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
